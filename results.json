@@ -1,0 +1,57 @@
+{
+  "kappa_true": 0.1,
+  "forward": [
+    {
+      "seed": 0,
+      "relative_error": 0.00013105656307233412
+    },
+    {
+      "seed": 1,
+      "relative_error": 8.60354042440363e-05
+    },
+    {
+      "seed": 2,
+      "relative_error": 0.0001391986031655943
+    },
+    {
+      "seed": 3,
+      "relative_error": 0.00012101725735942529
+    },
+    {
+      "seed": 4,
+      "relative_error": 0.00010383367959040662
+    }
+  ],
+  "inverse": [
+    {
+      "seed": 0,
+      "kappa_pinn": 0.09888678215049679,
+      "kappa_classical": 0.09886635372069491,
+      "relative_error": 0.007405936456766497
+    },
+    {
+      "seed": 1,
+      "kappa_pinn": 0.09813608263195986,
+      "kappa_classical": 0.1001826164891438,
+      "relative_error": 0.0075053969020654615
+    },
+    {
+      "seed": 2,
+      "kappa_pinn": 0.10270674716466362,
+      "kappa_classical": 0.10154766278781732,
+      "relative_error": 0.010063102023544027
+    },
+    {
+      "seed": 3,
+      "kappa_pinn": 0.0994516726167309,
+      "kappa_classical": 0.10066988250942085,
+      "relative_error": 0.009928957927344937
+    },
+    {
+      "seed": 4,
+      "kappa_pinn": 0.09904347592186064,
+      "kappa_classical": 0.09884072556145694,
+      "relative_error": 0.011274152867733736
+    }
+  ]
+}
