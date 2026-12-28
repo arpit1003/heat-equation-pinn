@@ -1,5 +1,8 @@
+import numpy as np
+import pytest
 import torch
 
+import reference
 from pinn import KAPPA, PINN, exact, initial, noisy_data, relative_error, residual, train
 
 torch.set_num_threads(1)
@@ -30,3 +33,24 @@ def test_training_reduces_error():
     model, kappa = train(points=200, adam_steps=200, lbfgs_steps=50)
     assert abs(kappa - KAPPA) < 1e-12
     assert relative_error(model) < 0.1 * before
+
+
+def test_inverse_training_moves_kappa_to_the_true_value():
+    data = (x, t, exact(x, t))
+    _, kappa = train(data=data, points=200, adam_steps=500, lbfgs_steps=200)
+    assert kappa == pytest.approx(KAPPA, rel=0.02)     # started at 0.5
+
+
+def test_finite_differences_converge_to_the_exact_solution():
+    errors = []
+    for n in (20, 40, 80):
+        xs, ts, u = reference.crank_nicolson(KAPPA, n, n)
+        errors.append(np.abs(u - reference.exact(xs, ts[:, None], KAPPA)).max())
+    assert np.log2(errors[1] / errors[2]) == pytest.approx(2, abs=0.1)
+
+
+@pytest.mark.parametrize("method", ["exact", "fd"])
+def test_classical_fits_recover_kappa_without_noise(method):
+    a, b = x.numpy().ravel(), t.numpy().ravel()
+    u = reference.exact(a, b, KAPPA)
+    assert reference.fit_kappa(a, b, u, method) == pytest.approx(KAPPA, rel=2e-3)

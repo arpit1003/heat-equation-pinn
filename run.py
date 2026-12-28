@@ -9,23 +9,22 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import torch
-from scipy.optimize import curve_fit
 
-from pinn import KAPPA, exact, noisy_data, relative_error, train
+from pinn import KAPPA, NOISE, exact, noisy_data, relative_error, train
+from reference import best_possible_sd, fit_kappa
 
 SEEDS = range(5)
-
-
-def classical_fit(data):
-    """Least-squares fit of kappa using the exact solution: the reference to beat."""
-    x, t, u = data
-    f = lambda _, k: exact(x, t, k).numpy().ravel()
-    return float(curve_fit(f, None, u.numpy().ravel(), p0=[0.5], bounds=(1e-6, 10))[0][0])
+POINTS = (25, 50, 100, 200)     # collocation points in the refinement study
+FITS = {"kappa_pinn": "PINN", "kappa_exact_fit": "fit with exact solution",
+        "kappa_fd_fit": "fit with finite differences"}
 
 
 def job(args):
-    kind, seed = args
+    kind, seed, points = args
     torch.set_num_threads(1)
+    if kind == "refinement":
+        return kind, {"seed": seed, "points": points,
+                      "relative_error": relative_error(train(seed, points=points)[0])}
     if kind == "forward":
         model, _ = train(seed)
         s = torch.linspace(0, 1, 101, dtype=torch.double).reshape(-1, 1)
@@ -35,13 +34,18 @@ def job(args):
         return kind, {"seed": seed, "relative_error": relative_error(model), "curves": curves}
     data = noisy_data(seed)
     model, kappa = train(seed, data)
-    return kind, {"seed": seed, "kappa_pinn": kappa, "kappa_classical": classical_fit(data),
+    x, t, u = (a.numpy().ravel() for a in data)
+    return kind, {"seed": seed, "kappa_pinn": kappa,
+                  "kappa_exact_fit": fit_kappa(x, t, u, "exact"),
+                  "kappa_fd_fit": fit_kappa(x, t, u, "fd"),
+                  "best_possible_sd": best_possible_sd(x, t, KAPPA, NOISE),
                   "relative_error": relative_error(model)}
 
 
 def main():
-    out = {"kappa_true": KAPPA, "forward": [], "inverse": []}
-    jobs = [(k, s) for k in ("forward", "inverse") for s in SEEDS]
+    out = {"kappa_true": KAPPA, "forward": [], "inverse": [], "refinement": []}
+    jobs = [(k, s, 1000) for k in ("forward", "inverse") for s in SEEDS]
+    jobs += [("refinement", s, n) for n in POINTS for s in SEEDS]
     with ProcessPoolExecutor(min(5, os.cpu_count() or 1)) as pool:
         for kind, result in pool.map(job, jobs):
             out[kind].append(result)
@@ -52,10 +56,14 @@ def main():
         print(f"forward seed {r['seed']}: relative L2 error {r['relative_error']:.2e}")
     for r in out["inverse"]:
         print(f"inverse seed {r['seed']}: kappa PINN {r['kappa_pinn']:.4f}, "
-              f"classical {r['kappa_classical']:.4f}")
-    for key in ("kappa_pinn", "kappa_classical"):
+              f"exact fit {r['kappa_exact_fit']:.4f}, finite-difference fit {r['kappa_fd_fit']:.4f}")
+    for key, name in FITS.items():
         v = [r[key] for r in out["inverse"]]
-        print(f"{key}: mean {st.mean(v):.4f}, standard deviation {st.stdev(v):.4f}")
+        print(f"{name}: mean {st.mean(v):.4f}, standard deviation {st.stdev(v):.4f}")
+    print(f"best possible sd: {st.mean(r['best_possible_sd'] for r in out['inverse']):.4f}")
+    for n in POINTS:
+        e = [r["relative_error"] for r in out["refinement"] if r["points"] == n]
+        print(f"{n} points: median error {st.median(e):.1e}, range {min(e):.1e} to {max(e):.1e}")
     with open("results.json", "w") as f:
         json.dump(out, f, indent=2)
 
@@ -68,8 +76,8 @@ def main():
     a.legend(frameon=False)
     seeds = [r["seed"] for r in out["inverse"]]
     b.axhline(KAPPA, color="#5d7378", lw=2, label="True value")
-    b.plot(seeds, [r["kappa_classical"] for r in out["inverse"]], "s", color="#380c12",
-           ms=9, mfc="none", label="Classical fit")
+    b.plot(seeds, [r["kappa_fd_fit"] for r in out["inverse"]], "s", color="#380c12",
+           ms=9, mfc="none", label="Finite-difference fit")
     b.plot(seeds, [r["kappa_pinn"] for r in out["inverse"]], "o", color="#ff6a2b", label="PINN")
     b.set(title="Inverse: diffusivity from noisy data", xlabel="Seed", ylabel="κ", xticks=seeds)
     b.legend(frameon=False)

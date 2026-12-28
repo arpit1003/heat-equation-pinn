@@ -10,6 +10,7 @@ import torch
 from torch import nn
 
 KAPPA = 0.1
+NOISE = 0.02
 PI = math.pi
 
 
@@ -102,7 +103,7 @@ def relative_error(model, n=101):
     return ((u - ref).norm() / ref.norm()).item()
 
 
-def noisy_data(seed, n=100, noise=0.02):
+def noisy_data(seed, n=100, noise=NOISE):
     """Synthetic measurements at random points, with Gaussian noise."""
     g = torch.Generator().manual_seed(1000 + seed)
     x, t = torch.rand(2, n, 1, generator=g, dtype=torch.double)
