@@ -15,10 +15,12 @@ PI = math.pi
 
 
 def initial(x):
+    """Temperature at t = 0."""
     return torch.sin(PI * x) + 0.5 * torch.sin(3 * PI * x)
 
 
 def exact(x, t, kappa=KAPPA):
+    """Analytical solution, used for checking only and never for training the forward problem."""
     return (torch.exp(-kappa * PI**2 * t) * torch.sin(PI * x)
             + 0.5 * torch.exp(-9 * kappa * PI**2 * t) * torch.sin(3 * PI * x))
 
@@ -37,6 +39,12 @@ class PINN(nn.Module):
     def forward(self, x, t):
         scaled = torch.cat([2 * x - 1, 2 * t - 1], dim=1)
         return initial(x) + t * x * (1 - x) * self.net(scaled)
+
+
+def collocation_points(n, seed):
+    """Sobol points (x, t) in the unit square, which cover it more evenly than random ones."""
+    pts = torch.quasirandom.SobolEngine(2, scramble=True, seed=seed).draw(n).double()
+    return pts[:, :1], pts[:, 1:]
 
 
 def residual(u_fn, x, t, kappa):
@@ -58,9 +66,7 @@ def train(seed=0, data=None, kappa_start=0.5, data_weight=100.0, points=1000,
     """
     torch.manual_seed(seed)
     model = PINN().double()
-    # Sobol points cover the domain more evenly than random ones
-    pts = torch.quasirandom.SobolEngine(2, scramble=True, seed=seed).draw(points).double()
-    x, t = pts[:, :1], pts[:, 1:]
+    x, t = collocation_points(points, seed)
     params = list(model.parameters())
     # Learning log(kappa) keeps the diffusivity positive
     log_kappa = torch.tensor(math.log(KAPPA if data is None else kappa_start),
@@ -101,6 +107,11 @@ def relative_error(model, n=101):
     with torch.no_grad():
         u, ref = model(x, t), exact(x, t)
     return ((u - ref).norm() / ref.norm()).item()
+
+
+def residual_rms(model, x, t, kappa=KAPPA):
+    """Root mean square of the PDE residual at the given points."""
+    return residual(model, x, t, kappa).detach().pow(2).mean().sqrt().item()
 
 
 def noisy_data(seed, n=100, noise=NOISE):

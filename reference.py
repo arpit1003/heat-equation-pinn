@@ -7,6 +7,7 @@ from scipy.optimize import least_squares
 
 
 def exact(x, t, kappa):
+    """Analytical solution in NumPy, independent of the PyTorch version in pinn.py."""
     return (np.exp(-kappa * np.pi**2 * t) * np.sin(np.pi * x)
             + 0.5 * np.exp(-9 * kappa * np.pi**2 * t) * np.sin(3 * np.pi * x))
 

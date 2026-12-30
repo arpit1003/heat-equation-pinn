@@ -3,7 +3,17 @@ import pytest
 import torch
 
 import reference
-from pinn import KAPPA, PINN, exact, initial, noisy_data, relative_error, residual, train
+from pinn import (
+    KAPPA,
+    PINN,
+    exact,
+    initial,
+    noisy_data,
+    relative_error,
+    residual,
+    residual_rms,
+    train,
+)
 
 torch.set_num_threads(1)
 x, t = torch.rand(2, 50, 1, dtype=torch.double, generator=torch.Generator().manual_seed(0))
@@ -15,6 +25,10 @@ def test_exact_solution_satisfies_pde():
 
 def test_residual_detects_wrong_diffusivity():
     assert residual(exact, x, t, 2 * KAPPA).abs().max() > 0.1
+
+
+def test_residual_rms_is_zero_for_the_exact_solution_only():
+    assert residual_rms(exact, x, t) < 1e-10 < residual_rms(PINN().double(), x, t)
 
 
 def test_untrained_network_meets_initial_and_boundary_conditions():

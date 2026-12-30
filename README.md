@@ -2,7 +2,7 @@
 
 A physics-informed neural network (PINN) in PyTorch for the 1D heat equation. It solves the forward problem and estimates an unknown diffusivity from noisy data. Because the problem has an exact solution, both results can be checked, and the inverse problem is compared with classical least-squares fits.
 
-![Forward solution and estimated diffusivity](results.png)
+![Forward solution, estimated diffusivity, and residual and error against the number of training points](results.png)
 
 ## Problem
 
@@ -23,17 +23,17 @@ The exact solution is u = exp(−κπ²t) sin(πx) + 0.5 exp(−9κπ²t) sin(3�
 
 **Forward problem.** Relative L2 error on a 101 × 101 grid is 8.6e-05 to 1.4e-04 over five seeds.
 
-The number of collocation points matters more than the seed:
+The number of training points matters more than the seed. Medians over five seeds, with the residual as root mean square:
 
-| Collocation points | Median relative error (5 seeds) | Range |
-|---:|---:|---:|
-| 25 | 5.9e-01 | 2.2e-01 to 1.2e+00 |
-| 50 | 3.2e-01 | 1.0e-01 to 1.6e+00 |
-| 100 | 2.7e-01 | 4.7e-02 to 8.0e-01 |
-| 200 | 1.2e-03 | 7.6e-04 to 1.4e-03 |
-| 1,000 | 1.2e-04 | 8.6e-05 to 1.4e-04 |
+| Training points | Relative error (range) | Residual at training points | Residual at 10,000 new points |
+|---:|---:|---:|---:|
+| 25 | 5.9e-01 (2.2e-01 to 1.2e+00) | 2.4e-06 | 2.7e+00 |
+| 50 | 3.2e-01 (1.0e-01 to 1.6e+00) | 1.9e-05 | 1.3e+00 |
+| 100 | 2.7e-01 (4.7e-02 to 8.0e-01) | 6.0e-03 | 1.6e+00 |
+| 200 | 1.2e-03 (7.6e-04 to 1.4e-03) | 2.0e-03 | 1.5e-02 |
+| 1,000 | 1.2e-04 (8.6e-05 to 1.4e-04) | 2.4e-03 | 2.4e-03 |
 
-With 100 points or fewer, the network does not approximate the solution reliably.
+With 100 points or fewer, the network overfits: it satisfies the equation at the training points and violates it in between. The training loss does not reveal this. It is even lowest for 25 points, where the solution is worst. Checking the residual at new points does reveal it, without needing the exact solution.
 
 **Inverse problem.** Mean and standard deviation of the estimated κ over five noisy datasets:
 
@@ -45,7 +45,7 @@ With 100 points or fewer, the network does not approximate the solution reliably
 
 The Cramér-Rao bound, the smallest standard deviation an unbiased estimator can reach with this data, is about 0.0010.
 
-All three recover κ. The PINN shows no advantage here: the finite-difference fit uses the same information, the equation and its conditions, and is far cheaper. Five datasets are too few to rank the methods by precision.
+All three recover κ. The PINN shows no advantage here: the finite-difference fit uses the same information, the equation and its conditions, and takes about 0.1 s per dataset. The PINN takes about 70 s (one CPU thread each, five runs in parallel). Five datasets are too few to rank the methods by precision.
 
 ## Checks
 
@@ -60,6 +60,7 @@ The tests confirm that:
 
 - One space dimension, constant κ and a smooth solution. This says little about sharp fronts or complex geometry.
 - The measurements are synthetic and come from the same equation that is being fitted, so model error is not tested.
+- The number of points needed depends on the network, the optimiser and the solution. The table applies to this setup only.
 - Network size, learning rate and data weight were set by hand and not tuned.
 
 ## Run it
