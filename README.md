@@ -71,7 +71,7 @@ python run.py            # about 3 minutes on a laptop CPU
 python -m pytest         # about 20 seconds
 ```
 
-Tested with Python 3.9 and PyTorch 1.13. Seeds are fixed, but results can differ slightly between PyTorch versions.
+The results were produced with Python 3.9 and PyTorch 1.13. The tests also pass with Python 3.13 and PyTorch 2.16. Seeds are fixed, but results can differ slightly between PyTorch versions.
 
 ## License
 
